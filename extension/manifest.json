@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Karaoke Queue Player",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Plays the karaoke queue on YouTube. The /play page stays available as a fallback.",
-  "permissions": ["tabs", "storage", "alarms", "windows"],
+  "permissions": ["tabs", "storage", "alarms", "windows", "scripting"],
   "host_permissions": [
     "http://localhost:3000/*",
-    "http://127.0.0.1:3000/*"
+    "http://127.0.0.1:3000/*",
+    "https://www.youtube.com/*"
   ],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "background": {
@@ -16,6 +17,13 @@
     "default_title": "Karaoke Queue",
     "default_popup": "popup.html"
   },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/watch*"],
+      "js": ["youtube.js"],
+      "run_at": "document_start"
+    }
+  ],
   "commands": {
     "next-song": {
       "suggested_key": {

@@ -97,8 +97,26 @@ async function clearAll() {
   });
 }
 
-async function handle(message) {
+async function advanceFromPlayer(message, sender) {
+  const tabId = await Karaoke.getTabId();
+  if (!sender.tab || sender.tab.id !== tabId) return Karaoke.getState();
+
+  const state = await Karaoke.getState();
+  if (!state.started) return state;
+
+  const current = state.queue[state.currentIndex];
+  const currentId = current ? Karaoke.extractVideoId(current.url) : null;
+  if (!currentId || message.videoId !== currentId) return state;
+  if (state.currentIndex >= state.queue.length - 1) {
+    return Karaoke.setState({ notice: "That's the last song" });
+  }
+  return playRelative(1);
+}
+
+async function handle(message, sender) {
   switch (message.type) {
+    case "video-ended":
+      return advanceFromPlayer(message, sender);
     case "refresh":
       return Karaoke.refreshFromServer();
     case "play":
@@ -134,8 +152,8 @@ async function handle(message) {
   }
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  enqueue(() => handle(message))
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  enqueue(() => handle(message, sender))
     .then((state) => sendResponse({ ok: true, state }))
     .catch((err) => {
       sendResponse({ ok: false, error: err.message || String(err) });
@@ -171,3 +189,18 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name !== "poll-queue") return;
   enqueue(() => Karaoke.refreshFromServer());
 });
+
+async function watchOpenPlayer() {
+  const tabId = await Karaoke.getTabId();
+  if (tabId == null) return;
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      files: ["youtube.js"],
+    });
+  } catch (err) {
+    // The player tab is closed, or it is not a YouTube page yet.
+  }
+}
+
+enqueue(() => watchOpenPlayer());
